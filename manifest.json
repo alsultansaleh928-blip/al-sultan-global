@@ -1,0 +1,13 @@
+{
+  "name": "AL SULTAN GLOBAL",
+  "short_name": "AL SULTAN",
+  "description": "السلطان العالمي - منصة مصرفية رقمية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101010",
+  "theme_color": "#d4af37"
+}
