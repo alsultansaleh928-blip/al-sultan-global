@@ -4,53 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AL SULTAN GLOBAL</title>
-<style>
-*{box-sizing:border-box}
-body{
-margin:0;
-font-family:Arial;
-background:#101010;
-color:white;
-padding:20px;
-}
-header{text-align:center;padding:25px}
-.logo{color:#d4af37;font-size:30px;font-weight:bold}
-.subtitle{color:#aaa}
-.card{
-background:linear-gradient(135deg,#29251a,#111);
-border:1px solid #b89635;
-border-radius:18px;
-padding:25px;
-margin:20px 0;
-}
-.balance{font-size:34px;color:#e4c45b;margin-top:15px}
-h3{color:#d4af37}
-.grid{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:12px;
-}
-.item{
-background:#202020;
-padding:22px 10px;
-border-radius:14px;
-text-align:center;
-border:1px solid #393939;
-}
-.icon{font-size:27px}
-button{
-background:#c5a13b;
-border:0;
-padding:13px;
-border-radius:10px;
-font-weight:bold;
-width:100%;
-margin-top:12px;
-}
-footer{text-align:center;color:#888;margin-top:35px}
-</style>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body>
+<body data-page="home">
+<div class="wrap">
 
 <header>
 <div class="logo">♛ AL SULTAN</div>
@@ -60,25 +19,25 @@ footer{text-align:center;color:#888;margin-top:35px}
 
 <div class="card">
 <div>الرصيد الإجمالي</div>
-<div class="balance">$ 0.00</div>
+<div class="balance" id="home-balance">$ 0.00</div>
 <div>USD - الدولار الأمريكي</div>
 </div>
 
-<h3>الخدمات المصرفية</h3>
+<h3 id="services">الخدمات المصرفية</h3>
 
 <div class="grid">
-<div class="item"><div class="icon">💳</div>البطاقات</div>
-<div class="item"><div class="icon">💸</div>التحويلات</div>
-<div class="item"><div class="icon">💰</div>المحفظة</div>
-<div class="item"><div class="icon">🌍</div>العملات</div>
-<div class="item"><div class="icon">📊</div>المعاملات</div>
-<div class="item"><div class="icon">⚙️</div>الإعدادات</div>
+<a class="item" href="cards.html"><div class="icon">💳</div>البطاقات</a>
+<a class="item" href="transfers.html"><div class="icon">💸</div>التحويلات</a>
+<a class="item" href="wallet.html"><div class="icon">💰</div>المحفظة</a>
+<a class="item" href="currencies.html"><div class="icon">🌍</div>العملات</a>
+<a class="item" href="transactions.html"><div class="icon">📊</div>المعاملات</a>
+<a class="item" href="settings.html"><div class="icon">⚙️</div>الإعدادات</a>
 </div>
 
 <div class="card">
 <h3>AL SULTAN GLOBAL</h3>
 <p>عالمك المالي بين يديك.</p>
-<button onclick="alert('سيتم تفعيل الخدمة في الإصدار القادم')">
+<button type="button" id="explore-btn">
 استكشف الخدمات
 </button>
 </div>
@@ -86,6 +45,24 @@ footer{text-align:center;color:#888;margin-top:35px}
 <footer>
 © 2026 AL SULTAN GLOBAL
 </footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var el = document.getElementById("home-balance");
+  el.textContent = s.settings.hideBalance ? "$ ••••" : ASG.fmt(ASG.totalIn("USD"), "USD");
+  document.getElementById("explore-btn").addEventListener("click", function () {
+    var target = document.getElementById("services");
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    var first = document.querySelector(".grid a.item");
+    if (first) first.focus({ preventScroll: true });
+  });
+})();
+</script>
 <script type="module">
   // Import the functions you need from the SDKs you need
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";

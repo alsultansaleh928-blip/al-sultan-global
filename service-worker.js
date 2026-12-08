@@ -1,9 +1,17 @@
-const CACHE_NAME = "al-sultan-global-v1";
+const CACHE_NAME = "al-sultan-global-v2";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./transfers.html",
+  "./cards.html",
+  "./currencies.html",
+  "./wallet.html",
+  "./settings.html",
+  "./transactions.html",
+  "./assets/css/app.css",
+  "./assets/js/app.js"
 ];
 
 self.addEventListener("install", event => {

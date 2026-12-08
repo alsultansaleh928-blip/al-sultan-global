@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الإعدادات — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="settings">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>⚙️ الإعدادات</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<form class="card" id="profile-form" novalidate>
+<h3 style="margin-top:0">👤 الملف الشخصي</h3>
+<div class="field">
+<label for="p-name">الاسم الكامل</label>
+<input id="p-name" type="text" autocomplete="name" maxlength="40" placeholder="الاسم كما يظهر على البطاقة">
+<div class="field-error" id="p-name-error"></div>
+</div>
+<div class="field">
+<label for="p-email">البريد الإلكتروني</label>
+<input id="p-email" type="email" dir="ltr" autocomplete="email" maxlength="80" placeholder="name@example.com">
+<div class="field-error" id="p-email-error"></div>
+</div>
+<div class="field">
+<label for="p-phone">رقم الجوال</label>
+<input id="p-phone" type="tel" dir="ltr" autocomplete="tel" maxlength="20" placeholder="+966 5x xxx xxxx">
+<div class="field-error" id="p-phone-error"></div>
+</div>
+<button type="submit">حفظ الملف الشخصي</button>
+</form>
+
+<div class="card">
+<h3 style="margin-top:0">🎛️ التفضيلات</h3>
+<div class="field">
+<label for="pref-currency">العملة الافتراضية</label>
+<select id="pref-currency"></select>
+</div>
+<div class="field">
+<label for="pref-lang">اللغة</label>
+<select id="pref-lang" disabled><option>العربية</option></select>
+</div>
+
+<div class="switch-row">
+<label for="pref-notify">الإشعارات<span class="hint">تنبيهات عند كل عملية</span></label>
+<span class="switch"><input type="checkbox" id="pref-notify"><span></span></span>
+</div>
+<div class="switch-row">
+<label for="pref-hide">إخفاء الرصيد<span class="hint">إخفاء المبالغ في الصفحة الرئيسية والمحفظة</span></label>
+<span class="switch"><input type="checkbox" id="pref-hide"><span></span></span>
+</div>
+<div class="switch-row">
+<label for="pref-confirm">تأكيد التحويلات<span class="hint">طلب تأكيد قبل إرسال كل تحويل</span></label>
+<span class="switch"><input type="checkbox" id="pref-confirm"><span></span></span>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">🔒 الأمان والبيانات</h3>
+<p class="hint">جميع بياناتك في هذا الإصدار التجريبي محفوظة على هذا الجهاز فقط.</p>
+<ul class="list" id="data-summary"></ul>
+<button type="button" class="btn-danger" id="reset">🗑️ مسح جميع البيانات</button>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">ℹ️ حول التطبيق</h3>
+<p style="margin:0">AL SULTAN GLOBAL — السلطان العالمي<br><span class="hint">منصتك المصرفية الرقمية · الإصدار 1.1</span></p>
+</div>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var st = s.settings;
+  var name = document.getElementById("p-name");
+  var email = document.getElementById("p-email");
+  var phone = document.getElementById("p-phone");
+
+  name.value = st.name;
+  email.value = st.email;
+  phone.value = st.phone;
+
+  var cur = document.getElementById("pref-currency");
+  cur.innerHTML = ASG.currencyOptions(st.defaultCurrency);
+
+  var toggles = { "pref-notify": "notifications", "pref-hide": "hideBalance", "pref-confirm": "confirmTransfers" };
+  Object.keys(toggles).forEach(function (id) {
+    var el = document.getElementById(id);
+    el.checked = !!st[toggles[id]];
+    el.addEventListener("change", function () {
+      st[toggles[id]] = el.checked;
+      ASG.save();
+      ASG.toast("تم حفظ الإعداد");
+    });
+  });
+
+  cur.addEventListener("change", function () {
+    st.defaultCurrency = cur.value;
+    ASG.save();
+    ASG.toast("العملة الافتراضية الآن " + cur.value);
+  });
+
+  document.getElementById("profile-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ok = true;
+    var n = name.value.trim(), em = email.value.trim(), ph = phone.value.trim();
+    if (n && n.length < 2) { ASG.setFieldError(name, "الاسم قصير جدًا"); ok = false; } else ASG.setFieldError(name, "");
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { ASG.setFieldError(email, "أدخل بريدًا إلكترونيًا صحيحًا"); ok = false; } else ASG.setFieldError(email, "");
+    if (ph && !/^\+?[0-9\s-]{7,20}$/.test(ph)) { ASG.setFieldError(phone, "أدخل رقم جوال صحيح"); ok = false; } else ASG.setFieldError(phone, "");
+    if (!ok) {
+      var bad = this.querySelector('[aria-invalid="true"]');
+      if (bad) bad.focus();
+      return;
+    }
+    st.name = n; st.email = em; st.phone = ph;
+    ASG.save();
+    ASG.toast("تم حفظ الملف الشخصي");
+  });
+
+  function renderSummary() {
+    var rows = [
+      ["رقم المحفظة", ASG.walletId()],
+      ["عدد المعاملات", String(s.transactions.length)],
+      ["عدد البطاقات", String(s.cards.length)],
+      ["المستفيدون المحفوظون", String(s.beneficiaries.length)]
+    ];
+    document.getElementById("data-summary").innerHTML = rows.map(function (r) {
+      return '<li><div class="l-main l-sub">' + r[0] + '</div><div class="l-amt">' + ASG.esc(r[1]) + "</div></li>";
+    }).join("");
+  }
+
+  document.getElementById("reset").addEventListener("click", function () {
+    ASG.confirm("مسح جميع البيانات",
+      "<p>سيتم حذف الأرصدة والبطاقات والمعاملات والإعدادات من هذا الجهاز. لا يمكن التراجع عن ذلك.</p>",
+      "مسح البيانات").then(function (ok) {
+      if (!ok) return;
+      ASG.reset();
+      location.reload();
+    });
+  });
+
+  renderSummary();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المعاملات — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="transactions">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>📊 المعاملات</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<div class="stat-grid" style="margin:16px 0">
+<div class="stat"><div class="k">إجمالي الوارد</div><div class="v amt-in" id="st-in">$ 0.00</div></div>
+<div class="stat"><div class="k">إجمالي الصادر</div><div class="v" id="st-out">$ 0.00</div></div>
+</div>
+
+<div class="card" style="padding:16px 20px">
+<label for="search" class="sr-only">بحث في المعاملات</label>
+<input id="search" type="search" placeholder="🔍 ابحث بالاسم أو الرقم المرجعي">
+<div class="chips" id="filters" role="group" aria-label="تصفية حسب النوع">
+<button type="button" class="chip" data-f="all" aria-pressed="true">الكل</button>
+<button type="button" class="chip" data-f="deposit" aria-pressed="false">⬇️ إيداع</button>
+<button type="button" class="chip" data-f="transfer" aria-pressed="false">💸 تحويل</button>
+<button type="button" class="chip" data-f="exchange" aria-pressed="false">🔁 تحويل عملة</button>
+</div>
+<div class="hint" id="count"></div>
+<ul class="list" id="tx-list"></ul>
+</div>
+
+<div class="btn-row">
+<button type="button" class="btn-ghost" id="export">⬇️ تصدير CSV</button>
+<a class="btn" href="transfers.html">💸 تحويل جديد</a>
+</div>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var filter = "all";
+  var q = "";
+  var listEl = document.getElementById("tx-list");
+
+  function visible() {
+    var needle = q.trim().toLowerCase();
+    return s.transactions.filter(function (t) {
+      if (filter !== "all" && t.type !== filter) return false;
+      if (!needle) return true;
+      return (t.title + " " + t.ref + " " + t.currency).toLowerCase().indexOf(needle) !== -1;
+    });
+  }
+
+  function renderStats() {
+    var inn = 0, out = 0;
+    s.transactions.forEach(function (t) {
+      if (t.type === "exchange") return; // moves money between own balances
+      var usd = ASG.convert(t.amount, t.currency, "USD");
+      if (t.direction === "in") inn += usd; else out += usd;
+    });
+    document.getElementById("st-in").textContent = ASG.fmt(inn, "USD");
+    document.getElementById("st-out").textContent = ASG.fmt(out, "USD");
+  }
+
+  function render() {
+    var list = visible();
+    document.getElementById("count").textContent = list.length + " معاملة";
+    if (!list.length) {
+      listEl.innerHTML = '<li class="empty" style="display:block;border:0"><span class="icon">📊</span>' +
+        (s.transactions.length ? "لا توجد نتائج مطابقة" : 'لا توجد معاملات بعد. ابدأ بـ <a href="wallet.html" style="color:#d4af37">إيداع في المحفظة</a>.') +
+        "</li>";
+      return;
+    }
+    listEl.innerHTML = list.map(ASG.txRow).join("");
+    listEl.querySelectorAll("li[data-id]").forEach(function (li) {
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.style.cursor = "pointer";
+    });
+  }
+
+  function details(id) {
+    var t = s.transactions.find(function (x) { return x.id === id; });
+    if (!t) return;
+    var rows = [
+      ["النوع", (ASG.TX_TYPES[t.type] || {}).label || t.type],
+      ["الوصف", t.title],
+      ["المبلغ", (t.direction === "in" ? "+ " : "− ") + ASG.fmt(t.amount, t.currency)],
+      ["الحالة", t.status === "completed" ? "مكتملة" : "قيد المعالجة"],
+      ["الرقم المرجعي", t.ref],
+      ["التاريخ", ASG.fmtDate(t.date)]
+    ];
+    var m = t.meta || {};
+    if (m.account) rows.push(["الحساب", m.account]);
+    if (m.bank) rows.push(["البنك", m.bank]);
+    if (m.note) rows.push(["ملاحظة", m.note]);
+    if (m.method) rows.push(["الطريقة", m.method]);
+    if (m.to) rows.push(["المبلغ المستلم", ASG.fmt(m.received, m.to)]);
+    var body = '<ul class="list">' + rows.map(function (r) {
+      return '<li><div class="l-main l-sub">' + r[0] + '</div><div class="l-amt" style="white-space:normal;text-align:left">' + ASG.esc(r[1]) + "</div></li>";
+    }).join("") + "</ul>";
+    ASG.info("تفاصيل المعاملة", body);
+  }
+
+  listEl.addEventListener("click", function (e) {
+    var li = e.target.closest("li[data-id]");
+    if (li) details(li.getAttribute("data-id"));
+  });
+  listEl.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var li = e.target.closest("li[data-id]");
+    if (li) { e.preventDefault(); details(li.getAttribute("data-id")); }
+  });
+
+  document.getElementById("filters").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-f]");
+    if (!btn) return;
+    filter = btn.getAttribute("data-f");
+    this.querySelectorAll("[data-f]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    render();
+  });
+
+  document.getElementById("search").addEventListener("input", function () {
+    q = this.value;
+    render();
+  });
+
+  document.getElementById("export").addEventListener("click", function () {
+    var list = visible();
+    if (!list.length) { ASG.toast("لا توجد معاملات للتصدير", true); return; }
+    var cell = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+    var lines = [["date", "reference", "type", "description", "direction", "amount", "currency", "status"].join(",")];
+    list.forEach(function (t) {
+      lines.push([t.date, t.ref, t.type, t.title, t.direction, t.amount, t.currency, t.status].map(cell).join(","));
+    });
+    var blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "al-sultan-transactions.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  renderStats();
+  render();
+})();
+</script>
+</body>
+</html>
