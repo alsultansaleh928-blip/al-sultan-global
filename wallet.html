@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المحفظة — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="wallet">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>💰 المحفظة</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<div class="card">
+<div>إجمالي رصيد المحفظة</div>
+<div class="balance" id="wallet-total">$ 0.00</div>
+<div id="wallet-total-cur">USD - الدولار الأمريكي</div>
+<p class="hint" style="margin-bottom:0">رقم المحفظة: <b id="wallet-id" style="direction:ltr;display:inline-block;color:#ddd"></b>
+<button type="button" class="chip" id="copy-id" style="margin-inline-start:8px">نسخ</button></p>
+</div>
+
+<div class="btn-row">
+<a class="btn" href="transfers.html">💸 تحويل</a>
+<a class="btn btn-ghost" href="currencies.html">🔁 تحويل عملة</a>
+</div>
+
+<h3>أرصدة العملات</h3>
+<div class="card" style="padding:10px 20px">
+<ul class="list" id="balances"></ul>
+</div>
+
+<h3>إيداع أموال</h3>
+<form class="card" id="deposit-form" novalidate>
+<div class="row2">
+<div class="field">
+<label for="dep-amount">المبلغ</label>
+<input id="dep-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="0.00" required>
+<div class="field-error" id="dep-amount-error"></div>
+</div>
+<div class="field">
+<label for="dep-currency">العملة</label>
+<select id="dep-currency"></select>
+</div>
+</div>
+<div class="field">
+<label for="dep-method">طريقة الإيداع</label>
+<select id="dep-method">
+<option value="bank">تحويل بنكي</option>
+<option value="card">بطاقة مصرفية</option>
+<option value="cash">إيداع نقدي</option>
+</select>
+</div>
+<button type="submit">إيداع إلى المحفظة</button>
+<div class="notice">وضع تجريبي: الإيداعات والأرصدة تُحفظ على هذا الجهاز فقط ولا تُنقل أموال حقيقية.</div>
+</form>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var C = ASG.CURRENCIES;
+  var METHODS = { bank: "تحويل بنكي", card: "بطاقة مصرفية", cash: "إيداع نقدي" };
+
+  var depCur = document.getElementById("dep-currency");
+  depCur.innerHTML = ASG.currencyOptions(s.settings.defaultCurrency);
+
+  document.getElementById("wallet-id").textContent = ASG.walletId();
+  document.getElementById("copy-id").addEventListener("click", function () {
+    var id = ASG.walletId();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(id).then(function () { ASG.toast("تم نسخ رقم المحفظة"); },
+        function () { ASG.toast("تعذّر النسخ", true); });
+    } else {
+      ASG.toast(id);
+    }
+  });
+
+  function render() {
+    var cur = s.settings.defaultCurrency;
+    document.getElementById("wallet-total").textContent =
+      s.settings.hideBalance ? C[cur].symbol + " ••••" : ASG.fmt(ASG.totalIn(cur), cur);
+    document.getElementById("wallet-total-cur").textContent = cur + " - " + C[cur].name;
+
+    var codes = Object.keys(s.balances).filter(function (k) {
+      return C[k] && (s.balances[k] > 0 || k === "USD");
+    });
+    document.getElementById("balances").innerHTML = codes.map(function (k) {
+      var amt = s.settings.hideBalance ? "••••" : ASG.fmt(s.balances[k], k);
+      return '<li><div class="l-ico" aria-hidden="true">' + C[k].flag + '</div>' +
+        '<div class="l-main"><div class="l-title">' + k + '</div><div class="l-sub">' + C[k].name + '</div></div>' +
+        '<div class="l-amt">' + ASG.esc(amt) + '</div></li>';
+    }).join("");
+  }
+
+  document.getElementById("deposit-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var amountEl = document.getElementById("dep-amount");
+    var amount = ASG.round2(parseFloat(amountEl.value));
+    if (!(amount > 0)) {
+      ASG.setFieldError(amountEl, "أدخل مبلغًا أكبر من صفر");
+      amountEl.focus();
+      return;
+    }
+    if (amount > 1000000) {
+      ASG.setFieldError(amountEl, "الحد الأقصى للإيداع الواحد 1,000,000");
+      amountEl.focus();
+      return;
+    }
+    ASG.setFieldError(amountEl, "");
+    var cur = depCur.value;
+    var method = document.getElementById("dep-method").value;
+    ASG.adjust(cur, amount);
+    ASG.addTransaction({
+      type: "deposit",
+      direction: "in",
+      title: "إيداع — " + METHODS[method],
+      amount: amount,
+      currency: cur,
+      meta: { method: METHODS[method] }
+    });
+    ASG.save();
+    amountEl.value = "";
+    render();
+    ASG.toast("تم إيداع " + ASG.fmt(amount, cur) + " بنجاح");
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

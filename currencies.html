@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>العملات — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="currencies">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>🌍 العملات</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<form class="card" id="convert-form" novalidate>
+<h3 style="margin-top:0">محوّل العملات</h3>
+<div class="field">
+<label for="cv-amount">المبلغ</label>
+<input id="cv-amount" type="number" inputmode="decimal" min="0" step="0.01" value="100">
+<div class="field-error" id="cv-amount-error"></div>
+</div>
+<div class="row2" style="grid-template-columns:1fr auto 1fr;align-items:end">
+<div class="field">
+<label for="cv-from">من</label>
+<select id="cv-from"></select>
+</div>
+<div class="field">
+<button type="button" class="chip" id="swap" aria-label="تبديل العملتين" style="padding:12px 14px">⇄</button>
+</div>
+<div class="field">
+<label for="cv-to">إلى</label>
+<select id="cv-to"></select>
+</div>
+</div>
+<div class="balance" id="cv-result" style="direction:ltr;text-align:right;margin-top:0">—</div>
+<div class="hint" id="cv-rate"></div>
+<div class="hint" id="cv-have" style="margin-top:6px"></div>
+<button type="submit">🔁 تحويل من رصيدي</button>
+</form>
+
+<h3>أسعار الصرف</h3>
+<div class="card" style="padding:12px 18px">
+<label for="base" class="hint">العملة الأساسية</label>
+<select id="base" style="margin:6px 0 10px"></select>
+<table class="table">
+<thead><tr><th>العملة</th><th>سعر الوحدة</th><th>مقابل 1 من الأساسية</th></tr></thead>
+<tbody id="rates"></tbody>
+</table>
+</div>
+<div class="notice">الأسعار استرشادية لأغراض العرض وقد تختلف عن أسعار السوق الفعلية. عمليات التحويل في الوضع التجريبي تُسجَّل على هذا الجهاز فقط.</div>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var C = ASG.CURRENCIES;
+  var amountEl = document.getElementById("cv-amount");
+  var fromEl = document.getElementById("cv-from");
+  var toEl = document.getElementById("cv-to");
+  var baseEl = document.getElementById("base");
+
+  var def = s.settings.defaultCurrency;
+  fromEl.innerHTML = ASG.currencyOptions(def);
+  toEl.innerHTML = ASG.currencyOptions(def === "SAR" ? "USD" : "SAR");
+  baseEl.innerHTML = ASG.currencyOptions(def);
+
+  function rateDigits(v) { return v >= 100 ? 2 : v >= 1 ? 4 : 6; }
+
+  function renderConverter() {
+    var amt = parseFloat(amountEl.value) || 0;
+    var from = fromEl.value, to = toEl.value;
+    var out = ASG.convert(amt, from, to);
+    document.getElementById("cv-result").textContent = ASG.fmt(out, to);
+    var r = ASG.convert(1, from, to);
+    document.getElementById("cv-rate").textContent = "1 " + from + " = " + ASG.fmtNumber(r, rateDigits(r)) + " " + to;
+    document.getElementById("cv-have").textContent = "رصيدك من " + from + ": " + ASG.fmt(ASG.balance(from), from);
+  }
+
+  function renderRates() {
+    var base = baseEl.value;
+    document.getElementById("rates").innerHTML = Object.keys(C).filter(function (k) { return k !== base; })
+      .map(function (k) {
+        var perBase = ASG.convert(1, base, k);
+        var unit = ASG.convert(1, k, base);
+        return "<tr><td>" + C[k].flag + " <b>" + k + "</b><div class='hint'>" + C[k].name + "</div></td>" +
+          "<td class='num'>" + ASG.fmtNumber(unit, rateDigits(unit)) + " " + base + "</td>" +
+          "<td class='num'>" + ASG.fmtNumber(perBase, rateDigits(perBase)) + " " + k + "</td></tr>";
+      }).join("");
+  }
+
+  [amountEl, fromEl, toEl].forEach(function (el) {
+    el.addEventListener("input", renderConverter);
+    el.addEventListener("change", renderConverter);
+  });
+  baseEl.addEventListener("change", renderRates);
+
+  document.getElementById("swap").addEventListener("click", function () {
+    var a = fromEl.value;
+    fromEl.value = toEl.value;
+    toEl.value = a;
+    renderConverter();
+  });
+
+  document.getElementById("convert-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var amt = ASG.round2(parseFloat(amountEl.value));
+    var from = fromEl.value, to = toEl.value;
+    if (from === to) { ASG.setFieldError(amountEl, "اختر عملتين مختلفتين"); return; }
+    if (!(amt > 0)) { ASG.setFieldError(amountEl, "أدخل مبلغًا أكبر من صفر"); amountEl.focus(); return; }
+    if (amt > ASG.balance(from)) {
+      ASG.setFieldError(amountEl, "الرصيد غير كافٍ. المتاح: " + ASG.fmt(ASG.balance(from), from));
+      amountEl.focus();
+      return;
+    }
+    ASG.setFieldError(amountEl, "");
+    var out = ASG.round2(ASG.convert(amt, from, to));
+    ASG.confirm("تأكيد تحويل العملة",
+      "<p>ستحوّل <b>" + ASG.esc(ASG.fmt(amt, from)) + "</b> إلى <b>" + ASG.esc(ASG.fmt(out, to)) + "</b></p>",
+      "تأكيد").then(function (ok) {
+      if (!ok) return;
+      ASG.adjust(from, -amt);
+      ASG.adjust(to, out);
+      ASG.addTransaction({
+        type: "exchange",
+        direction: "out",
+        title: "تحويل " + from + " إلى " + to + " — استلام " + ASG.fmt(out, to),
+        amount: amt,
+        currency: from,
+        meta: { to: to, received: out, rate: ASG.convert(1, from, to) }
+      });
+      ASG.save();
+      renderConverter();
+      ASG.toast("تم تحويل " + ASG.fmt(amt, from) + " إلى " + ASG.fmt(out, to));
+    });
+  });
+
+  renderConverter();
+  renderRates();
+})();
+</script>
+</body>
+</html>

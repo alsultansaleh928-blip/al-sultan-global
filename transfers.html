@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التحويلات — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="transfers">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>💸 التحويلات</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<div class="card">
+<div>الرصيد المتاح للتحويل</div>
+<div class="balance" id="avail">$ 0.00</div>
+<div id="avail-cur">USD - الدولار الأمريكي</div>
+</div>
+
+<div id="receipt" class="card" hidden>
+<h3 style="margin-top:0">✅ تم التحويل بنجاح</h3>
+<ul class="list" id="receipt-list"></ul>
+<button type="button" id="new-transfer">تحويل جديد</button>
+</div>
+
+<form class="card" id="transfer-form" novalidate>
+<h3 style="margin-top:0">تحويل جديد</h3>
+
+<div id="benef-wrap" hidden>
+<div class="hint">المستفيدون المحفوظون</div>
+<div class="chips" id="benef-chips"></div>
+</div>
+
+<div class="field">
+<label for="tr-name">اسم المستفيد</label>
+<input id="tr-name" type="text" autocomplete="name" maxlength="60" placeholder="مثال: محمد أحمد" required>
+<div class="field-error" id="tr-name-error"></div>
+</div>
+<div class="field">
+<label for="tr-account">رقم الحساب أو الآيبان (IBAN)</label>
+<input id="tr-account" type="text" dir="ltr" maxlength="34" placeholder="SA00 0000 0000 0000 0000 0000" required>
+<div class="field-error" id="tr-account-error"></div>
+</div>
+<div class="field">
+<label for="tr-bank">اسم البنك (اختياري)</label>
+<input id="tr-bank" type="text" maxlength="60" placeholder="اسم البنك">
+</div>
+<div class="row2">
+<div class="field">
+<label for="tr-amount">المبلغ</label>
+<input id="tr-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" required>
+<div class="field-error" id="tr-amount-error"></div>
+</div>
+<div class="field">
+<label for="tr-currency">العملة</label>
+<select id="tr-currency"></select>
+</div>
+</div>
+<div class="field">
+<label for="tr-note">ملاحظة (اختياري)</label>
+<input id="tr-note" type="text" maxlength="80" placeholder="سبب التحويل">
+</div>
+<label class="hint" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+<input id="tr-save" type="checkbox" style="width:auto"> حفظ المستفيد لاستخدامه لاحقًا
+</label>
+<button type="submit">متابعة التحويل</button>
+<div class="notice">وضع تجريبي: التحويلات تُسجَّل على هذا الجهاز فقط ولا تُرسل أموال حقيقية. لإضافة رصيد انتقل إلى <a href="wallet.html" style="color:#d4af37">المحفظة</a>.</div>
+</form>
+
+<h3>آخر التحويلات</h3>
+<div class="card" style="padding:10px 20px">
+<ul class="list" id="recent"></ul>
+<a class="btn btn-ghost" href="transactions.html" style="margin-bottom:10px">عرض كل المعاملات</a>
+</div>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var C = ASG.CURRENCIES;
+  var form = document.getElementById("transfer-form");
+  var curSel = document.getElementById("tr-currency");
+  var f = {
+    name: document.getElementById("tr-name"),
+    account: document.getElementById("tr-account"),
+    bank: document.getElementById("tr-bank"),
+    amount: document.getElementById("tr-amount"),
+    note: document.getElementById("tr-note"),
+    save: document.getElementById("tr-save")
+  };
+
+  curSel.innerHTML = ASG.currencyOptions(s.settings.defaultCurrency);
+
+  function renderAvail() {
+    var cur = curSel.value;
+    document.getElementById("avail").textContent =
+      s.settings.hideBalance ? C[cur].symbol + " ••••" : ASG.fmt(ASG.balance(cur), cur);
+    document.getElementById("avail-cur").textContent = cur + " - " + C[cur].name;
+  }
+
+  function renderBeneficiaries() {
+    var wrap = document.getElementById("benef-wrap");
+    var chips = document.getElementById("benef-chips");
+    if (!s.beneficiaries.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    chips.innerHTML = s.beneficiaries.map(function (b, i) {
+      return '<button type="button" class="chip" data-i="' + i + '">👤 ' + ASG.esc(b.name) + "</button>";
+    }).join("");
+  }
+
+  document.getElementById("benef-chips").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-i]");
+    if (!btn) return;
+    var b = s.beneficiaries[+btn.getAttribute("data-i")];
+    f.name.value = b.name;
+    f.account.value = b.account;
+    f.bank.value = b.bank || "";
+    f.amount.focus();
+  });
+
+  function renderRecent() {
+    var list = s.transactions.filter(function (t) { return t.type === "transfer"; }).slice(0, 5);
+    document.getElementById("recent").innerHTML = list.length
+      ? list.map(ASG.txRow).join("")
+      : '<li class="empty" style="display:block;border:0"><span class="icon">💸</span>لا توجد تحويلات بعد</li>';
+  }
+
+  function validate() {
+    var ok = true;
+    var name = f.name.value.trim();
+    var account = f.account.value.replace(/\s+/g, "").toUpperCase();
+    var amount = ASG.round2(parseFloat(f.amount.value));
+    var cur = curSel.value;
+
+    if (name.length < 2) { ASG.setFieldError(f.name, "أدخل اسم المستفيد"); ok = false; }
+    else ASG.setFieldError(f.name, "");
+
+    if (!/^[A-Z0-9]{6,34}$/.test(account)) {
+      ASG.setFieldError(f.account, "أدخل رقم حساب أو آيبان صحيح (6 إلى 34 حرفًا ورقمًا)"); ok = false;
+    } else ASG.setFieldError(f.account, "");
+
+    if (!(amount > 0)) { ASG.setFieldError(f.amount, "أدخل مبلغًا أكبر من صفر"); ok = false; }
+    else if (amount > ASG.balance(cur)) {
+      ASG.setFieldError(f.amount, "الرصيد غير كافٍ. المتاح: " + ASG.fmt(ASG.balance(cur), cur)); ok = false;
+    } else ASG.setFieldError(f.amount, "");
+
+    if (!ok) {
+      var firstBad = form.querySelector('[aria-invalid="true"]');
+      if (firstBad) firstBad.focus();
+      return null;
+    }
+    return { name: name, account: account, bank: f.bank.value.trim(), amount: amount, currency: cur, note: f.note.value.trim() };
+  }
+
+  function mask(acc) {
+    return acc.length > 4 ? "•••• " + acc.slice(-4) : acc;
+  }
+
+  function execute(d) {
+    ASG.adjust(d.currency, -d.amount);
+    var tx = ASG.addTransaction({
+      type: "transfer",
+      direction: "out",
+      title: "تحويل إلى " + d.name,
+      amount: d.amount,
+      currency: d.currency,
+      meta: { account: d.account, bank: d.bank, note: d.note }
+    });
+    if (f.save.checked && !s.beneficiaries.some(function (b) { return b.account === d.account; })) {
+      s.beneficiaries.unshift({ name: d.name, account: d.account, bank: d.bank });
+      s.beneficiaries = s.beneficiaries.slice(0, 8);
+    }
+    ASG.save();
+
+    var rows = [
+      ["المستفيد", d.name],
+      ["الحساب", mask(d.account)],
+      ["المبلغ", ASG.fmt(d.amount, d.currency)],
+      ["الرقم المرجعي", tx.ref],
+      ["التاريخ", ASG.fmtDate(tx.date)]
+    ];
+    document.getElementById("receipt-list").innerHTML = rows.map(function (r) {
+      return '<li><div class="l-main l-sub">' + r[0] + '</div><div class="l-amt">' + ASG.esc(r[1]) + "</div></li>";
+    }).join("");
+    form.reset();
+    curSel.value = d.currency;
+    form.hidden = true;
+    document.getElementById("receipt").hidden = false;
+    document.getElementById("receipt").scrollIntoView({ behavior: "smooth", block: "start" });
+    renderAvail();
+    renderBeneficiaries();
+    renderRecent();
+    ASG.toast("تم تحويل " + ASG.fmt(d.amount, d.currency) + " بنجاح");
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var d = validate();
+    if (!d) return;
+    if (!s.settings.confirmTransfers) { execute(d); return; }
+    var body = '<ul class="list">' +
+      "<li><div class='l-main l-sub'>المستفيد</div><div class='l-amt'>" + ASG.esc(d.name) + "</div></li>" +
+      "<li><div class='l-main l-sub'>الحساب</div><div class='l-amt'>" + ASG.esc(mask(d.account)) + "</div></li>" +
+      "<li><div class='l-main l-sub'>المبلغ</div><div class='l-amt'>" + ASG.esc(ASG.fmt(d.amount, d.currency)) + "</div></li>" +
+      "</ul>";
+    ASG.confirm("تأكيد التحويل", body, "تأكيد وإرسال").then(function (ok) { if (ok) execute(d); });
+  });
+
+  document.getElementById("new-transfer").addEventListener("click", function () {
+    document.getElementById("receipt").hidden = true;
+    form.hidden = false;
+    f.name.focus();
+  });
+
+  curSel.addEventListener("change", renderAvail);
+
+  renderAvail();
+  renderBeneficiaries();
+  renderRecent();
+})();
+</script>
+</body>
+</html>

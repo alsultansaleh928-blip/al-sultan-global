@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>البطاقات — AL SULTAN GLOBAL</title>
+<meta name="theme-color" content="#d4af37">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="cards">
+<div class="wrap">
+
+<div class="page-header">
+<button type="button" class="back-btn" data-back><span aria-hidden="true">→</span> رجوع</button>
+<h1>💳 البطاقات</h1>
+<a class="brand" href="index.html">♛ AL SULTAN</a>
+</div>
+
+<div id="no-cards" class="card empty" hidden>
+<span class="icon">💳</span>
+<p>لا توجد لديك بطاقات بعد.<br>أصدر بطاقتك الافتراضية الأولى بلون السلطان الذهبي.</p>
+<button type="button" data-issue>إصدار بطاقة افتراضية</button>
+</div>
+
+<section id="cards-view" hidden>
+<div class="chips" id="card-chips" aria-label="اختر البطاقة"></div>
+
+<div class="bank-card" id="bank-card" aria-live="polite">
+<div class="bc-top"><span class="bc-brand">♛ AL SULTAN</span><span class="bc-chip" aria-hidden="true"></span></div>
+<div class="bc-number" id="bc-number">•••• •••• •••• ••••</div>
+<div class="bc-bottom">
+<div>حامل البطاقة<b id="bc-holder">AL SULTAN CLIENT</b></div>
+<div>تنتهي في<b id="bc-exp">--/--</b></div>
+</div>
+<div class="bc-frozen" id="bc-frozen" hidden>❄️ البطاقة مجمّدة</div>
+</div>
+
+<div class="btn-row">
+<button type="button" class="btn-ghost" id="toggle-number">👁️ إظهار الرقم</button>
+<button type="button" class="btn-ghost" id="toggle-freeze">❄️ تجميد</button>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">تفاصيل البطاقة</h3>
+<ul class="list" id="card-details"></ul>
+</div>
+
+<form class="card" id="limit-form" novalidate>
+<h3 style="margin-top:0">حد الإنفاق الشهري</h3>
+<div class="field">
+<label for="limit">الحد بالدولار الأمريكي (USD)</label>
+<input id="limit" type="number" inputmode="decimal" min="0" step="1" required>
+<div class="field-error" id="limit-error"></div>
+</div>
+<button type="submit">حفظ الحد</button>
+</form>
+
+<div class="btn-row">
+<button type="button" data-issue id="issue-more">➕ بطاقة جديدة</button>
+<button type="button" class="btn-danger" id="delete-card">🗑️ إلغاء البطاقة</button>
+</div>
+<div class="notice">وضع تجريبي: البطاقات افتراضية ولا يمكن استخدامها في عمليات دفع حقيقية.</div>
+</section>
+
+<footer>
+© 2026 AL SULTAN GLOBAL
+</footer>
+</div>
+
+<nav id="app-nav"></nav>
+
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  var s = ASG.state;
+  var MAX_CARDS = 3;
+  var selectedId = s.cards.length ? s.cards[0].id : null;
+  var showNumber = false;
+
+  function luhnComplete(partial) {
+    // returns the check digit that makes partial + digit pass the Luhn check
+    var sum = 0;
+    for (var i = 0; i < partial.length; i++) {
+      var d = +partial[partial.length - 1 - i];
+      if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; }
+      sum += d;
+    }
+    return String((10 - (sum % 10)) % 10);
+  }
+
+  function newCard() {
+    var n = "5" + String(Math.floor(Math.random() * 9) + 1);
+    while (n.length < 15) n += Math.floor(Math.random() * 10);
+    n += luhnComplete(n);
+    var d = new Date();
+    var exp = String(d.getMonth() + 1).padStart(2, "0") + "/" + String((d.getFullYear() + 4) % 100).padStart(2, "0");
+    return {
+      id: ASG.uid(),
+      label: "بطاقة افتراضية " + (s.cards.length + 1),
+      number: n,
+      expiry: exp,
+      frozen: false,
+      limit: 5000,
+      createdAt: new Date().toISOString()
+    };
+  }
+
+  function selected() {
+    return s.cards.find(function (c) { return c.id === selectedId; }) || null;
+  }
+
+  function groups(n) {
+    return n.replace(/(\d{4})(?=\d)/g, "$1 ");
+  }
+
+  function render() {
+    var has = s.cards.length > 0;
+    document.getElementById("no-cards").hidden = has;
+    document.getElementById("cards-view").hidden = !has;
+    if (!has) return;
+    if (!selected()) selectedId = s.cards[0].id;
+    var c = selected();
+
+    document.getElementById("card-chips").innerHTML = s.cards.map(function (card) {
+      return '<button type="button" class="chip" data-id="' + card.id + '" aria-pressed="' + (card.id === c.id) + '">' +
+        (card.frozen ? "❄️ " : "💳 ") + ASG.esc(card.label) + " ·" + card.number.slice(-4) + "</button>";
+    }).join("");
+
+    document.getElementById("bank-card").classList.toggle("frozen", c.frozen);
+    document.getElementById("bc-frozen").hidden = !c.frozen;
+    document.getElementById("bc-number").textContent = showNumber
+      ? groups(c.number)
+      : "•••• •••• •••• " + c.number.slice(-4);
+    document.getElementById("bc-holder").textContent = (s.settings.name || "AL SULTAN CLIENT").toUpperCase();
+    document.getElementById("bc-exp").textContent = c.expiry;
+
+    document.getElementById("toggle-number").textContent = showNumber ? "🙈 إخفاء الرقم" : "👁️ إظهار الرقم";
+    document.getElementById("toggle-freeze").textContent = c.frozen ? "🔓 إلغاء التجميد" : "❄️ تجميد";
+
+    var rows = [
+      ["النوع", "افتراضية — Mastercard"],
+      ["الحالة", c.frozen ? "مجمّدة" : "نشطة"],
+      ["مرتبطة بـ", "المحفظة (USD)"],
+      ["حد الإنفاق الشهري", ASG.fmt(c.limit, "USD")],
+      ["تاريخ الإصدار", ASG.fmtDate(c.createdAt)]
+    ];
+    document.getElementById("card-details").innerHTML = rows.map(function (r) {
+      return '<li><div class="l-main l-sub">' + r[0] + '</div><div class="l-amt">' + ASG.esc(r[1]) + "</div></li>";
+    }).join("");
+    document.getElementById("limit").value = c.limit;
+    document.getElementById("issue-more").disabled = s.cards.length >= MAX_CARDS;
+  }
+
+  document.querySelectorAll("[data-issue]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (s.cards.length >= MAX_CARDS) {
+        ASG.toast("الحد الأقصى " + MAX_CARDS + " بطاقات", true);
+        return;
+      }
+      var c = newCard();
+      s.cards.push(c);
+      selectedId = c.id;
+      showNumber = false;
+      ASG.save();
+      render();
+      ASG.toast("تم إصدار بطاقة جديدة تنتهي بـ " + c.number.slice(-4));
+    });
+  });
+
+  document.getElementById("card-chips").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-id]");
+    if (!btn) return;
+    selectedId = btn.getAttribute("data-id");
+    showNumber = false;
+    render();
+  });
+
+  document.getElementById("toggle-number").addEventListener("click", function () {
+    showNumber = !showNumber;
+    render();
+  });
+
+  document.getElementById("toggle-freeze").addEventListener("click", function () {
+    var c = selected();
+    c.frozen = !c.frozen;
+    ASG.save();
+    render();
+    ASG.toast(c.frozen ? "تم تجميد البطاقة" : "تم إلغاء تجميد البطاقة");
+  });
+
+  document.getElementById("limit-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = document.getElementById("limit");
+    var v = Math.round(parseFloat(input.value));
+    if (!(v >= 0) || v > 100000) {
+      ASG.setFieldError(input, "أدخل حدًا بين 0 و 100,000");
+      input.focus();
+      return;
+    }
+    ASG.setFieldError(input, "");
+    selected().limit = v;
+    ASG.save();
+    render();
+    ASG.toast("تم تحديث حد الإنفاق");
+  });
+
+  document.getElementById("delete-card").addEventListener("click", function () {
+    var c = selected();
+    ASG.confirm("إلغاء البطاقة", "<p>سيتم إلغاء البطاقة المنتهية بـ " + c.number.slice(-4) + " نهائيًا.</p>", "إلغاء البطاقة")
+      .then(function (ok) {
+        if (!ok) return;
+        s.cards = s.cards.filter(function (x) { return x.id !== c.id; });
+        selectedId = s.cards.length ? s.cards[0].id : null;
+        ASG.save();
+        render();
+        ASG.toast("تم إلغاء البطاقة");
+      });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
